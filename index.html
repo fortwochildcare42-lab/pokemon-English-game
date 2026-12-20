@@ -1696,6 +1696,16 @@ html,body{ margin:0; padding:0; width:100%; height:100%; overflow:hidden; font-f
       <button class="menu-btn ghost" id="btn-title-study">
         <span class="mb-icon">📖</span><span class="mb-label">べんきょうする</span><span class="mb-chev">›</span>
       </button>
+      <div style="margin-top:10px;background:rgba(255,255,255,.9);border-radius:14px;padding:10px;">
+        <div style="font-weight:800;margin-bottom:6px;">セーブデータ</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+          <select id="profile-select" style="padding:8px;border-radius:10px;font-weight:700;"></select>
+          <input id="profile-name" type="text" placeholder="なまえ" style="padding:8px;border-radius:10px;border:1px solid #ccc;font-weight:700;width:110px;">
+          <button id="btn-profile-add" type="button" style="padding:8px 12px;border-radius:10px;border:none;background:#2a75bb;color:#fff;font-weight:800;">つくる</button>
+          <button id="btn-profile-delete" type="button" style="padding:8px 12px;border-radius:10px;border:none;background:#e3350d;color:#fff;font-weight:800;">けす</button>
+        </div>
+        <div id="profile-current" style="font-size:12px;font-weight:700;margin-top:6px;"></div>
+      </div>
       <div class="jewel-pill" id="title-jewel-label">💎 0</div>
     </div>
   </section>
@@ -2465,9 +2475,21 @@ const TYPE_FOCUS_STAT = {
   electric:'speed', flying:'speed', bug:'speed', ice:'speed',
   psychic:'special-attack', ghost:'special-attack'
 };
+const PROFILE_LIST_KEY='pokemonEnglishProfilesV1';
+const PROFILE_CURRENT_KEY='pokemonEnglishCurrentProfileV1';
+function loadProfiles(){ try{ const v=JSON.parse(localStorage.getItem(PROFILE_LIST_KEY)||'[]'); return Array.isArray(v)&&v.length?v:['デフォルト']; }catch(e){ return ['デフォルト']; } }
+function currentProfile(){ const v=localStorage.getItem(PROFILE_CURRENT_KEY); const list=loadProfiles(); return list.includes(v)?v:list[0]; }
+function profileKey(key){ return key+'__'+encodeURIComponent(currentProfile()); }
+function renderProfileUI(){
+  const sel=document.getElementById('profile-select'); if(!sel) return;
+  const list=loadProfiles(); const cur=currentProfile();
+  sel.innerHTML=list.map(n=>'<option value="'+n.replace(/"/g,'&quot;')+'"'+(n===cur?' selected':'')+'>'+n+'</option>').join('');
+  const label=document.getElementById('profile-current');
+  if(label) label.textContent='いまのセーブデータ：'+cur;
+}
 const GROWTH_TARGET_KEY = 'eigo_pokemon_growth_target_v1';
-function loadGrowthTargetId(){ const v = parseInt(localStorage.getItem(GROWTH_TARGET_KEY), 10); return isNaN(v) ? null : v; }
-function saveGrowthTargetId(id){ safeSetItem(GROWTH_TARGET_KEY, String(id)); }
+function loadGrowthTargetId(){ const v = parseInt(localStorage.getItem(profileKey(GROWTH_TARGET_KEY)), 10); return isNaN(v) ? null : v; }
+function saveGrowthTargetId(id){ safeSetItem(profileKey(GROWTH_TARGET_KEY), String(id)); }
 function initialGrowth(){
   return { level:1, exp:0, expToNext: GROWTH_CONFIG.expToLevelBase*1,
     bonus:{ hp:0, attack:0, defense:0, 'special-attack':0, 'special-defense':0, speed:0 } };
@@ -2534,7 +2556,7 @@ function grantQuizExp(isCorrect){
     amount = GROWTH_CONFIG.expPerWrong;
   }
   const ups = awardExp(entry, amount);
-  safeSetItem(DEX_KEY, JSON.stringify(dex));
+  safeSetItem(profileKey(DEX_KEY), JSON.stringify(dex));
   if(ups.length) showLevelUpToast(entry, ups);
 }
 function ballTierKeyFromCls(cls){ return cls==='hyper-ball' ? 'hyper' : cls==='super-ball' ? 'super' : 'normal'; }
@@ -2623,9 +2645,9 @@ async function fetchPokemon(id){
 const DEX_KEY = 'eigo_pokemon_dex_v1';
 const JEWEL_KEY = 'eigo_pokemon_jewels_v1';
 const MOVE_REROLL_COST = 150;
-function getJewels(){ return parseInt(localStorage.getItem(JEWEL_KEY)||'0', 10) || 0; }
+function getJewels(){ return parseInt(localStorage.getItem(profileKey(JEWEL_KEY))||'0', 10) || 0; }
 function safeSetItem(key, value){ try{ localStorage.setItem(key, value); return true; }catch(e){ return false; } }
-function setJewels(n){ safeSetItem(JEWEL_KEY, String(Math.max(0,n))); }
+function setJewels(n){ safeSetItem(profileKey(JEWEL_KEY), String(Math.max(0,n))); }
 function addJewels(n){ setJewels(getJewels()+n); }
 let _lastJewelShown = null;
 function updateJewelLabels(){
@@ -2656,10 +2678,10 @@ const state = {
 };
 function currentRegion(){ return REGIONS.find(r=>r.key===state.region) || REGIONS[0]; }
 const BADGE_KEY='pokemonEnglishBadgesV1';
-function loadBadges(){ try{ return JSON.parse(localStorage.getItem(BADGE_KEY)||'[]'); }catch(e){ return []; } }
+function loadBadges(){ try{ return JSON.parse(localStorage.getItem(profileKey(BADGE_KEY))||'[]'); }catch(e){ return []; } }
 function awardBadge(regionKey){
   const badges=loadBadges();
-  if(!badges.includes(regionKey)){ badges.push(regionKey); try{ localStorage.setItem(BADGE_KEY, JSON.stringify(badges)); }catch(e){} return true; }
+  if(!badges.includes(regionKey)){ badges.push(regionKey); try{ localStorage.setItem(profileKey(BADGE_KEY), JSON.stringify(badges)); }catch(e){} return true; }
   return false;
 }
 function badgeText(){
@@ -2668,12 +2690,12 @@ function badgeText(){
   return 'ジムバッジ '+badges.filter(k=>k!=='all').length+'/9　'+names;
 }
 
-function loadDex(){ try{ return JSON.parse(localStorage.getItem(DEX_KEY)) || []; }catch(e){ return []; } }
+function loadDex(){ try{ return JSON.parse(localStorage.getItem(profileKey(DEX_KEY))) || []; }catch(e){ return []; } }
 function saveDexEntry(p){
   const dex = loadDex();
   if(!dex.find(d=>d.id===p.id)){
     dex.push({ id:p.id, name:p.name, jaName:p.jaName||null, types:p.types, sprite:p.sprite });
-    safeSetItem(DEX_KEY, JSON.stringify(dex));
+    safeSetItem(profileKey(DEX_KEY), JSON.stringify(dex));
   }
   return dex;
 }
@@ -2690,6 +2712,30 @@ function showScreen(id){
 }
 
 $('btn-start').addEventListener('click', ()=>{ ensureAudio(); renderRegionGrid(); showScreen('screen-region'); });
+renderProfileUI();
+(function(){
+  const sel=$('profile-select'), nameEl=$('profile-name');
+  if(sel) sel.addEventListener('change', ()=>{ localStorage.setItem(PROFILE_CURRENT_KEY, sel.value); renderProfileUI(); updateJewelLabels(); });
+  const addBtn=$('btn-profile-add');
+  if(addBtn) addBtn.addEventListener('click', ()=>{
+    const name=(nameEl.value||'').trim(); if(!name){ alert('なまえを いれてね'); return; }
+    const list=loadProfiles(); if(!list.includes(name)) list.push(name);
+    localStorage.setItem(PROFILE_LIST_KEY, JSON.stringify(list));
+    localStorage.setItem(PROFILE_CURRENT_KEY, name);
+    nameEl.value=''; renderProfileUI(); updateJewelLabels();
+  });
+  const delBtn=$('btn-profile-delete');
+  if(delBtn) delBtn.addEventListener('click', ()=>{
+    const cur=currentProfile();
+    if(cur==='デフォルト'){ alert('デフォルトは けせないよ'); return; }
+    if(!confirm(cur+' のセーブデータを けしますか？')) return;
+    const list=loadProfiles().filter(n=>n!==cur);
+    localStorage.setItem(PROFILE_LIST_KEY, JSON.stringify(list));
+    localStorage.setItem(PROFILE_CURRENT_KEY, list[0]);
+    renderProfileUI(); updateJewelLabels();
+  });
+})();
+
 $('btn-region-back').addEventListener('click', ()=> showScreen('screen-title'));
 $('btn-diff-back').addEventListener('click', ()=> showScreen('screen-region'));
 $('btn-battle-home').addEventListener('click', ()=>{ stopBgm(); state.roundToken++; state.busy = false; showScreen('screen-title'); });
@@ -3246,7 +3292,7 @@ async function ensureMovesAndStats(entry){
         entry.jaName = freshForName.jaName;
         const dexN = loadDex();
         const idxN = dexN.findIndex(d=>d.id===entry.id);
-        if(idxN>=0){ dexN[idxN].jaName = freshForName.jaName; safeSetItem(DEX_KEY, JSON.stringify(dexN)); }
+        if(idxN>=0){ dexN[idxN].jaName = freshForName.jaName; safeSetItem(profileKey(DEX_KEY), JSON.stringify(dexN)); }
       }
     }catch(e){ /* 取得できなければ英語名のまま表示を続行 */ }
   }
@@ -3256,7 +3302,7 @@ async function ensureMovesAndStats(entry){
   entry.stats = fresh.stats; entry.moves = moves; entry.sprite = fresh.sprite;
   const dex = loadDex();
   const idx = dex.findIndex(d=>d.id===entry.id);
-  if(idx>=0){ dex[idx] = entry; safeSetItem(DEX_KEY, JSON.stringify(dex)); }
+  if(idx>=0){ dex[idx] = entry; safeSetItem(profileKey(DEX_KEY), JSON.stringify(dex)); }
   return entry;
 }
 
@@ -3274,7 +3320,7 @@ async function fillMissingJaNames(dex){
       if(fresh && fresh.jaName){ d.jaName = fresh.jaName; updated = true; }
     }catch(e){ /* 取得できなければ英語名のまま */ }
   }));
-  if(updated) safeSetItem(DEX_KEY, JSON.stringify(dex));
+  if(updated) safeSetItem(profileKey(DEX_KEY), JSON.stringify(dex));
   return updated;
 }
 function openBox(){ updateJewelLabels(); renderBox(); showScreen('screen-box'); }
@@ -3392,7 +3438,7 @@ async function rerollBoxMove(entry, moveIndex){
 
   const dex = loadDex();
   const i = dex.findIndex(d=>d.id===entry.id);
-  if(i>=0){ dex[i] = entry; safeSetItem(DEX_KEY, JSON.stringify(dex)); }
+  if(i>=0){ dex[i] = entry; safeSetItem(profileKey(DEX_KEY), JSON.stringify(dex)); }
 
   renderBdMoves(entry);
   renderBdEvolve(entry);
@@ -5777,7 +5823,7 @@ async function evolveBoxMon(entry, target){
     sprite: target.sprite, stats: target.stats
   });
   dex[idx] = after;
-  safeSetItem(DEX_KEY, JSON.stringify(dex));
+  safeSetItem(profileKey(DEX_KEY), JSON.stringify(dex));
   if(state.growthTargetId === before.id){ state.growthTargetId = after.id; saveGrowthTargetId(after.id); }
 
   $('box-detail').classList.remove('show');
