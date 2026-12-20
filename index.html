@@ -1733,7 +1733,7 @@ html,body{ margin:0; padding:0; width:100%; height:100%; overflow:hidden; font-f
   <!-- ============ STUDY LEVEL SELECT（べんきょうモード） ============ -->
   <section id="screen-study-level" class="screen">
     <div class="panel-title">📖 べんきょうモード</div>
-    <div class="study-sub">10もん ぜんぶ とけたら 💎1000 ゲット！</div>
+    <div class="study-sub">10もん ぜんぶ とけたら 💎200 ゲット！</div>
     <div class="diff-grid">
       <div class="study-card easy" data-sdiff="easy">
         <div class="d-emoji">🐣</div>
@@ -2423,18 +2423,18 @@ const CAPTURE_CONFIG = {
   rarityPenalty: { common:0, rare:0.10, super_rare:0.20, legendary:0.35 },
   minRate: 0.20,             // どんなに不利でも最低これだけは残す
   maxRate: 0.98,
-  failConsolationJewels: 2   // 捕獲失敗時のなぐさめジュエル
+  failConsolationJewels: 0   // 捕獲失敗時のなぐさめジュエル
 };
 const RARITY_LABEL = { rare:'⭐ レア', super_rare:'🌟 すごくレア', legendary:'👑 でんせつ' };
 
 // 育成バランス調整用の設定(ここを変えるだけで調整可能)
 const GROWTH_CONFIG = {
   expPerCorrect: 10,
-  expPerWrong: 2,           // 間違えても少しは前進できる(罰にしない)
-  comboMilestoneBonus: { 3:5, 5:10, 10:20 }, // コンボがこの数に到達した瞬間だけ追加でもらえるボーナス
+  expPerWrong: 0,           // 間違えても少しは前進できる(罰にしない)
+  comboMilestoneBonus: { 3:2, 5:5, 10:10 }, // コンボがこの数に到達した瞬間だけ追加でもらえるボーナス
   difficultyMult: { easy:1, normal:1.3, hard:1.6 },
-  challengeClearBonus: 50,  // ゲットチャレンジ達成時、その場でゲットした子に一気に加算
-  expToLevelBase: 40,       // 次のレベルに必要なEXP = expToLevelBase × いまのレベル
+  challengeClearBonus: 20,  // ゲットチャレンジ達成時、その場でゲットした子に一気に加算
+  expToLevelBase: 80,       // 次のレベルに必要なEXP = expToLevelBase × いまのレベル
   statGainPerLevel: 1,      // レベルアップ時、全ステータスに一律で乗る基礎上昇量
   hpGainPerLevel: 2,        // HPだけ少し多めに上昇
   typeFocusExtra: 1         // そのポケモンの「とくい能力」にはこれだけ余分に上昇
@@ -2604,7 +2604,7 @@ async function fetchPokemon(id){
 ========================================================= */
 const DEX_KEY = 'eigo_pokemon_dex_v1';
 const JEWEL_KEY = 'eigo_pokemon_jewels_v1';
-const MOVE_REROLL_COST = 100;
+const MOVE_REROLL_COST = 150;
 function getJewels(){ return parseInt(localStorage.getItem(JEWEL_KEY)||'0', 10) || 0; }
 function safeSetItem(key, value){ try{ localStorage.setItem(key, value); return true; }catch(e){ return false; } }
 function setJewels(n){ safeSetItem(JEWEL_KEY, String(Math.max(0,n))); }
@@ -4218,8 +4218,8 @@ async function playerUseMove(moveIndex, btnEl){
     if(battleState.roundNum>=battleState.maxRounds){
       await logMsg('🏆 3れんしょう！おめでとう！');
       await wait(1000);
-      addJewels(300);
-      await logMsg('💎 ジュエルを 300こ もらった！');
+      addJewels(100);
+      await logMsg('💎 ジュエルを 100こ もらった！');
       await wait(1800);
       if(myToken!==battleState.sessionToken) return;
       battleState.busy=false;
@@ -4312,13 +4312,13 @@ $('btn-title-trainer').addEventListener('click', ()=>{ ensureAudio(); openTraine
 
 /* =========================================================
    べんきょうモード（英語だけ・ポケモンゲットなし）
-   レベルを えらんで 10もん ぜんぶ とけたら 💎1000 ゲット！
+   レベルを えらんで 10もん ぜんぶ とけたら 💎200 ゲット！
    ・ポケモンや通信(PokéAPI)に依存しない、英語専用の問題バンク
    ・まちがえても、正解するまで やり直せる（正解した問題だけ「とけた」に数える）
 ========================================================= */
 (function(){
   const STUDY_COUNT  = 10;     // 1回の問題数
-  const STUDY_REWARD = 1000;   // クリア報酬（ジュエル）
+  const STUDY_REWARD = 200;   // クリア報酬（ジュエル）
 
   /* ---------- 問題データ ---------- */
   // 語彙：[英語, にほんご, えもじ]
@@ -5396,8 +5396,8 @@ async function endTrainerBattle(won){
 /* =========================================================
    v9 追加：演出ヘルパー ＆ しんか システム
 ========================================================= */
-const TRAINER_WIN_REWARD = 500;   // トレーナーバトル勝利ボーナス
-const EVOLVE_COST = 500;           // しんかに ひつようなジュエル
+const TRAINER_WIN_REWARD = 150;   // トレーナーバトル勝利ボーナス
+const EVOLVE_COST = 800;           // しんかに ひつようなジュエル
 
 function fxReduced(){ return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
 function fxCenter(el){ const r = el.getBoundingClientRect(); return { x:r.left+r.width/2, y:r.top+r.height/2, w:r.width, h:r.height }; }
