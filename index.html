@@ -2704,6 +2704,19 @@ function clearReviewQuiz(q){
   saveReview(loadReview().filter(x=>x.question!==q.question || String(x.correctValue)!==String(q.correctValue)));
 }
 
+const WORDDEX_KEY='pokemonEnglishWordDexV1';
+function loadWordDex(){ try{ const v=JSON.parse(localStorage.getItem(profileKey(WORDDEX_KEY))||'[]'); return Array.isArray(v)?v:[]; }catch(e){ return []; } }
+function recordWord(word){
+  if(!word || typeof word!=='string') return;
+  const w=word.trim(); if(!w || w.length>30) return;
+  const list=loadWordDex();
+  if(!list.includes(w)){ list.push(w); list.sort(); try{ localStorage.setItem(profileKey(WORDDEX_KEY), JSON.stringify(list)); }catch(e){} }
+}
+function wordDexText(){
+  const list=loadWordDex();
+  return '📖 たんごずかん '+list.length+'こ'+(list.length? '：'+list.slice(0,30).join(', ')+(list.length>30?' …':'') : '');
+}
+
 function loadDex(){ try{ return JSON.parse(localStorage.getItem(profileKey(DEX_KEY))) || []; }catch(e){ return []; } }
 function saveDexEntry(p){
   const dex = loadDex();
@@ -3082,7 +3095,7 @@ function onAnswer(value, quiz, btnEl){
   state.busy = true;
   document.querySelectorAll('.opt-btn').forEach(b=>b.classList.add('disabled'));
   const isCorrect = String(value) === String(quiz.correctValue);
-  if(isCorrect){ btnEl.classList.add('correct'); clearReviewQuiz(quiz); handleCorrect(); }
+  if(isCorrect){ btnEl.classList.add('correct'); clearReviewQuiz(quiz); if(quiz.type==='vocab'||quiz.type==='type-quiz'||quiz.type==='size-quiz') recordWord(String(quiz.correctValue)); handleCorrect(); }
   else {
     btnEl.classList.add('wrong'); recordWrongQuiz(quiz);
     document.querySelectorAll('.opt-btn').forEach(b=>{ if(b.dataset.isCorrect==='1') b.classList.add('correct'); });
@@ -3360,7 +3373,7 @@ function renderBox(){
   if(sortMode==='name') list.sort((a,b)=>(displayName(a)||'').localeCompare(displayName(b)||'','ja'));
   else if(sortMode==='level') list.sort((a,b)=>((b.growth&&b.growth.level)||1)-((a.growth&&a.growth.level)||1));
   else list.sort((a,b)=>a.id-b.id);
-  if(countEl) countEl.innerHTML = 'ゲットずみ ' + dex.length + 'ひき' + (list.length!==dex.length ? '（ひょうじ ' + list.length + 'ひき）' : '') + '<br><span style="font-size:12px;">' + badgeText() + '</span>';
+  if(countEl) countEl.innerHTML = 'ゲットずみ ' + dex.length + 'ひき' + (list.length!==dex.length ? '（ひょうじ ' + list.length + 'ひき）' : '') + '<br><span style="font-size:12px;">' + badgeText() + '<br>' + wordDexText() + '</span>';
   grid.innerHTML = '';
   if(list.length === 0){
     const empty = document.createElement('div');
@@ -4724,7 +4737,7 @@ $('btn-title-trainer').addEventListener('click', ()=>{ ensureAudio(); openTraine
       S.locked = true;
       btn.classList.add('correct');
       document.querySelectorAll('#study-options .study-opt').forEach(b=>{ if(b!==btn) b.classList.add('disabled'); });
-      if(!S.wrongThisQ) S.firstTry++; clearReviewQuiz(q);
+      if(!S.wrongThisQ) S.firstTry++; clearReviewQuiz(q); recordWord(String(q.correctValue));
       S.solved++;
       updateStudyProgress();
       sfxCorrect();
