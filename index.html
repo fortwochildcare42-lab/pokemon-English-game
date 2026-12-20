@@ -1870,6 +1870,18 @@ html,body{ margin:0; padding:0; width:100%; height:100%; overflow:hidden; font-f
       <div class="panel-title" style="margin:0;">Box</div>
       <div class="jewel-pill" id="box-jewel-label">💎 0</div>
     </div>
+    <div id="box-count" style="color:#fff;font-weight:800;margin:6px 0;"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+      <input id="box-search" type="search" placeholder="なまえ・ばんごうで さがす" style="flex:1;min-width:160px;padding:10px;border-radius:12px;border:none;font-weight:700;">
+      <select id="box-sort" style="padding:10px;border-radius:12px;border:none;font-weight:700;">
+        <option value="id">ばんごうじゅん</option>
+        <option value="name">なまえじゅん</option>
+        <option value="level">レベルじゅん</option>
+      </select>
+      <select id="box-type-filter" style="padding:10px;border-radius:12px;border:none;font-weight:700;">
+        <option value="">すべてのタイプ</option>
+      </select>
+    </div>
     <div class="dex-grid" id="box-grid"></div>
     <button class="menu-btn ghost" id="btn-box-back" style="margin-top:14px;">もどる</button>
   </section>
@@ -2288,7 +2300,13 @@ const GRAMMAR_BANK = [
   { before:'My Pokémon', blank:'likes', after:'apples.', pool:['like','likes','liking','liked'] },
   { before:'We', blank:'are', after:'good friends.', pool:['am','is','are','be'] },
   { before:'Does he', blank:'have', after:'a Charizard?', pool:['has','have','had','having'] },
-  { before:'This Pokémon can', blank:'swim', after:'in the sea.', pool:['swim','swims','swimming','swam'] }
+  { before:'This Pokémon can', blank:'swim', after:'in the sea.', pool:['swim','swims','swimming','swam'] },
+  { before:'Fire Pokémon are weak', blank:'to', after:'Water Pokémon.', pool:['to','at','on','in'] },
+  { before:'Pikachu is an', blank:'Electric', after:'Pokémon.', pool:['Electric','Water','Fire','Grass'] },
+  { before:'Charizard can', blank:'fly', after:'in the sky.', pool:['fly','swim','dig','sleep'] },
+  { before:'Water Pokémon are strong', blank:'against', after:'Fire Pokémon.', pool:['against','under','behind','between'] },
+  { before:'This Pokémon evolves', blank:'into', after:'a stronger Pokémon.', pool:['into','onto','over','under'] },
+  { before:'Grass Pokémon need', blank:'sunlight', after:'to grow.', pool:['sunlight','darkness','snow','sand'] }
 ];
 
 /* =========================================================
@@ -3250,18 +3268,40 @@ function openBox(){ updateJewelLabels(); renderBox(); showScreen('screen-box'); 
 function renderBox(){
   const dex = loadDex();
   const grid = $('box-grid');
+  const countEl = $('box-count');
+  const searchEl = $('box-search');
+  const sortEl = $('box-sort');
+  const typeEl = $('box-type-filter');
+  if(typeEl && typeEl.options.length <= 1){
+    ALL_TYPES.forEach(t=>{ const o=document.createElement('option'); o.value=t; o.textContent=TYPE_JP[t]||t; typeEl.appendChild(o); });
+    [searchEl,sortEl,typeEl].forEach(el=>{ if(el) el.addEventListener('input', renderBox); });
+  }
+  const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+  const typeFilter = typeEl ? typeEl.value : '';
+  const sortMode = sortEl ? sortEl.value : 'id';
+  let list = dex.filter(p=>{
+    if(typeFilter && !(p.types||[]).includes(typeFilter)) return false;
+    if(q && !((displayName(p)||'').toLowerCase().includes(q) || String(p.id).includes(q))) return false;
+    return true;
+  });
+  if(sortMode==='name') list.sort((a,b)=>(displayName(a)||'').localeCompare(displayName(b)||'','ja'));
+  else if(sortMode==='level') list.sort((a,b)=>((b.growth&&b.growth.level)||1)-((a.growth&&a.growth.level)||1));
+  else list.sort((a,b)=>a.id-b.id);
+  if(countEl) countEl.textContent = 'ゲットずみ ' + dex.length + 'ひき' + (list.length!==dex.length ? '（ひょうじ ' + list.length + 'ひき）' : '');
   grid.innerHTML = '';
-  if(dex.length === 0){
+  if(list.length === 0){
     const empty = document.createElement('div');
     empty.style.cssText = 'color:#fff; grid-column:1/-1; text-align:center; padding:30px 10px; font-weight:800;';
-    empty.textContent = 'まだ ポケモンを ゲットしていないよ。';
+    empty.textContent = dex.length===0 ? 'まだ ポケモンを ゲットしていないよ。' : 'みつからなかったよ。';
     grid.appendChild(empty);
     return;
   }
-  dex.sort((a,b)=>a.id-b.id).forEach(p=>{
+  list.forEach(p=>{
     const card = document.createElement('div');
     card.className = 'dex-card';
-    card.innerHTML = `<img src="${p.sprite}" alt="${displayName(p)}"><div class="dex-num">#${String(p.id).padStart(4,'0')}</div><div class="dex-name">${displayName(p)}</div>`;
+    const lv = (p.growth && p.growth.level) ? p.growth.level : 1;
+    const types = (p.types||[]).map(typeChip).join('');
+    card.innerHTML = `<img src="${p.sprite}" alt="${displayName(p)}"><div class="dex-num">#${String(p.id).padStart(4,'0')} Lv.${lv}</div><div class="dex-name">${displayName(p)}</div><div>${types}</div>`;
     card.addEventListener('click', ()=> openBoxDetail(p));
     grid.appendChild(card);
   });
