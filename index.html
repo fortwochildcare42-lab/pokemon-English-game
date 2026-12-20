@@ -2655,6 +2655,19 @@ const state = {
   growthTargetId: null
 };
 function currentRegion(){ return REGIONS.find(r=>r.key===state.region) || REGIONS[0]; }
+const BADGE_KEY='pokemonEnglishBadgesV1';
+function loadBadges(){ try{ return JSON.parse(localStorage.getItem(BADGE_KEY)||'[]'); }catch(e){ return []; } }
+function awardBadge(regionKey){
+  const badges=loadBadges();
+  if(!badges.includes(regionKey)){ badges.push(regionKey); try{ localStorage.setItem(BADGE_KEY, JSON.stringify(badges)); }catch(e){} return true; }
+  return false;
+}
+function badgeText(){
+  const badges=loadBadges();
+  const names=REGIONS.filter(r=>r.key!=='all').map(r=> (badges.includes(r.key)?'🏅':'⚪')+r.label).join(' ');
+  return 'ジムバッジ '+badges.filter(k=>k!=='all').length+'/9　'+names;
+}
+
 function loadDex(){ try{ return JSON.parse(localStorage.getItem(DEX_KEY)) || []; }catch(e){ return []; } }
 function saveDexEntry(p){
   const dex = loadDex();
@@ -3287,7 +3300,7 @@ function renderBox(){
   if(sortMode==='name') list.sort((a,b)=>(displayName(a)||'').localeCompare(displayName(b)||'','ja'));
   else if(sortMode==='level') list.sort((a,b)=>((b.growth&&b.growth.level)||1)-((a.growth&&a.growth.level)||1));
   else list.sort((a,b)=>a.id-b.id);
-  if(countEl) countEl.textContent = 'ゲットずみ ' + dex.length + 'ひき' + (list.length!==dex.length ? '（ひょうじ ' + list.length + 'ひき）' : '');
+  if(countEl) countEl.innerHTML = 'ゲットずみ ' + dex.length + 'ひき' + (list.length!==dex.length ? '（ひょうじ ' + list.length + 'ひき）' : '') + '<br><span style="font-size:12px;">' + badgeText() + '</span>';
   grid.innerHTML = '';
   if(list.length === 0){
     const empty = document.createElement('div');
@@ -5380,6 +5393,9 @@ async function endTrainerBattle(won){
   if(won){
     const reward = TRAINER_WIN_REWARD;
     addJewels(reward);
+    const _region = currentRegion();
+    const _newBadge = awardBadge(_region.key);
+    if(_newBadge) await logMsg('🏅 ' + _region.label + 'の ジムバッジを ゲット！');
     $('vs-log').textContent = '🎉 '+trainerState.trainerName+' を たおした！ 💎'+reward+' ゲット！';
     await playTrainerVictory(trainerState.trainerName, reward);
     updateJewelLabels();
