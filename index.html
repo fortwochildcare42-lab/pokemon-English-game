@@ -3270,6 +3270,27 @@ async function handleWrong(){
 /* =========================================================
    11. わざ取得（Box/バトル用）
 ========================================================= */
+function genericMoveEffect(move){
+  if(!move) return null;
+  const eff={target:(move.target==='user'?'self':'opp')};
+  let has=false;
+  if(move.statChanges && move.statChanges.length){
+    eff.stat={};
+    move.statChanges.forEach(sc=>{ eff.stat[sc.stat]=sc.change; });
+    has=true;
+    // self buff moves target user in API; opponent debuffs target selected-pokemon
+    if(move.target==='user') eff.target='self';
+  }
+  const ailMap={paralysis:'par',burn:'brn',poison:'psn',sleep:'slp',freeze:'frz',confusion:'confuse'};
+  if(move.meta && move.meta.ailment && ailMap[move.meta.ailment]){
+    if(move.meta.ailment==='confusion'){ eff.confuse=true; }
+    else { eff.status=ailMap[move.meta.ailment]; }
+    eff.chance=move.meta.ailmentChance||100;
+    has=true;
+  }
+  if(move.meta && move.meta.healing>0){ eff.heal=move.meta.healing/100; eff.target='self'; has=true; }
+  return has?eff:null;
+}
 const moveCache = new Map();
 async function fetchMoveDetail(name){
   if(moveCache.has(name)) return moveCache.get(name);
@@ -3288,7 +3309,8 @@ async function fetchMoveDetail(name){
       damageClass: d.damage_class ? d.damage_class.name : 'status',
       pp: d.pp || 20,
       target: d.target ? d.target.name : 'selected-pokemon',
-      statChanges: (d.stat_changes||[]).map(sc=>({ stat: sc.stat.name, change: sc.change }))
+      statChanges: (d.stat_changes||[]).map(sc=>({ stat: sc.stat.name, change: sc.change })),
+      meta: d.meta ? { ailment: d.meta.ailment ? d.meta.ailment.name : 'none', ailmentChance: d.meta.ailment_chance||0, statChance: d.meta.stat_chance||0, healing: d.meta.healing||0, drain: d.meta.drain||0, flinchChance: d.meta.flinch_chance||0 } : null
     };
     moveCache.set(name, obj);
     return obj;
@@ -3937,8 +3959,8 @@ async function playerUseMove(moveIndex, btnEl){
   const _STATJP = {attack:'こうげき',defense:'ぼうぎょ','special-attack':'とくこう','special-defense':'とくぼう',speed:'すばやさ',accuracy:'めいちゅう',evasion:'かいひ'};
 
   // ---- 変化技処理 ----
-  async function _doEffect(mn, aState, dState, aName, dName, aMxHp, aHpK){
-    const eff=_MEFF[mn];
+  async function _doEffect(mn, aState, dState, aName, dName, aMxHp, aHpK, move){
+    const eff=_MEFF[mn] || genericMoveEffect(move);
     if(!eff){ await logMsg('しかし うまく きまらなかった…'); return; }
     const tSt=eff.target==='self'?aState:dState;
     const tNm=eff.target==='self'?aName:dName;
@@ -4172,7 +4194,7 @@ async function playerUseMove(moveIndex, btnEl){
     // 変化技
     if(!move.power){
       _showStsAnim(aImgId, mnAll);
-      await _doEffect(mnAll, aState, dState, aObj.name, dObj.name, 0, aHpK);
+      await _doEffect(mnAll, aState, dState, aObj.name, dObj.name, 0, aHpK, move);
       continue;
     }
 
@@ -5172,7 +5194,7 @@ async function applyTrainerMove(attackerKey, defenderKey, move){
       await logMsg(displayName(D)+' は '+(TRAINER_STJP[D.status]||D.status)+' じょうたいに なった！');
     }
   } else {
-    const eff = TRAINER_STAT_MOVES[mnKey];
+    const eff = TRAINER_STAT_MOVES[mnKey] || genericMoveEffect(move);
     if(eff){
       const tgt = eff.target==='self' ? A : D;
       const tImg = eff.target==='self' ? aImg : dImg;
