@@ -5530,7 +5530,8 @@ async function endTrainerBattle(won){
    v9 追加：演出ヘルパー ＆ しんか システム
 ========================================================= */
 const TRAINER_WIN_REWARD = 150;   // トレーナーバトル勝利ボーナス
-const EVOLVE_COST = 800;           // しんかに ひつようなジュエル
+const EVOLVE_COST = 800;
+const MEGA_COST = 1500;           // メガしんかに ひつようなジュエル           // しんかに ひつようなジュエル
 
 function fxReduced(){ return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
 function fxCenter(el){ const r = el.getBoundingClientRect(); return { x:r.left+r.width/2, y:r.top+r.height/2, w:r.width, h:r.height }; }
@@ -5792,6 +5793,20 @@ async function fetchNextEvolutions(id){
   return next;
 }
 
+async function fetchMegaForms(id){
+  try{
+    const res = await fetchWithTimeout('https://pokeapi.co/api/v2/pokemon-species/'+id, 8000);
+    if(!res.ok) return [];
+    const data = await res.json();
+    const megas = (data.varieties||[]).filter(v=>v.pokemon && /-mega/.test(v.pokemon.name));
+    const out=[];
+    for(const v of megas){
+      const mid=_idFromUrl(v.pokemon.url);
+      if(mid) out.push(await fetchPokemon(mid));
+    }
+    return out;
+  }catch(e){ return []; }
+}
 let _evoRenderToken = 0;
 async function renderBdEvolve(entry){
   let box = $('bd-evolve');
@@ -5815,7 +5830,23 @@ async function renderBdEvolve(entry){
   if(myToken !== _evoRenderToken) return;
   const note = box.querySelector('.evo-note');
   if(!nextIds.length){
-    note.textContent = 'この ポケモンは これいじょう しんか しないよ。';
+    const megaForms0 = await fetchMegaForms(entry.id);
+    if(myToken !== _evoRenderToken) return;
+    if(!megaForms0.length){
+      note.textContent = 'この ポケモンは これいじょう しんか しないよ。';
+      return;
+    }
+    note.textContent = '';
+    const owned0 = new Set(loadDex().map(d=>d.id));
+    megaForms0.forEach(m=>{
+      const btn = document.createElement('button');
+      btn.className = 'evo-choice';
+      const already = owned0.has(m.id);
+      btn.innerHTML = '<img src="'+m.sprite+'" alt=""><span class="evo-choice-name">メガしんか！ '+displayName(m)+'<small>メガストーン'+(already?' ・もう もっているよ':'')+'</small></span><span class="evo-cost">💎'+MEGA_COST+'</span>';
+      if(getJewels() < MEGA_COST || already || m.offline) btn.disabled = true;
+      btn.addEventListener('click', ()=> evolveBoxMon(entry, m, MEGA_COST));
+      box.insertBefore(btn, note);
+    });
     return;
   }
   const mons = await Promise.all(nextIds.map(id=>fetchPokemon(id)));
@@ -5831,21 +5862,33 @@ async function renderBdEvolve(entry){
     btn.addEventListener('click', ()=> evolveBoxMon(entry, m));
     box.insertBefore(btn, note);
   });
+  const megaForms = await fetchMegaForms(entry.id);
+  if(myToken !== _evoRenderToken) return;
+  megaForms.forEach(m=>{
+    const btn = document.createElement('button');
+    btn.className = 'evo-choice';
+    const already = owned.has(m.id);
+    btn.innerHTML = '<img src="'+m.sprite+'" alt=""><span class="evo-choice-name">メガしんか！ '+displayName(m)+'<small>メガストーン'+(already?' ・もう もっているよ':'')+'</small></span><span class="evo-cost">💎'+MEGA_COST+'</span>';
+    if(getJewels() < MEGA_COST || already || m.offline) btn.disabled = true;
+    btn.addEventListener('click', ()=> evolveBoxMon(entry, m, MEGA_COST));
+    box.insertBefore(btn, note);
+  });
   if(getJewels() < EVOLVE_COST){
     note.textContent = '💎 ジュエルが たりないよ！（あと '+(EVOLVE_COST-getJewels())+'）トレーナーバトルで かつと 💎'+TRAINER_WIN_REWARD+'！';
     note.classList.add('err');
   }
 }
 
-async function evolveBoxMon(entry, target){
-  if(getJewels() < EVOLVE_COST) return;
+async function evolveBoxMon(entry, target, cost){
+  cost = cost || EVOLVE_COST;
+  if(getJewels() < cost) return;
   const dex = loadDex();
   if(dex.find(d=>d.id===target.id)) return;
   const idx = dex.findIndex(d=>d.id===entry.id);
   if(idx < 0) return;
   document.querySelectorAll('.evo-choice').forEach(b=>b.disabled = true);
 
-  setJewels(getJewels() - EVOLVE_COST);
+  setJewels(getJewels() - cost);
   updateJewelLabels();
 
   const before = Object.assign({}, dex[idx]);
