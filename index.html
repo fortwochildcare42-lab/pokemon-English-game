@@ -1691,7 +1691,7 @@ html,body{ margin:0; padding:0; width:100%; height:100%; overflow:hidden; font-f
         <span class="mini-pokeball" style="width:30px;height:30px;"></span><span class="mb-label">ボックス／バトル</span><span class="mb-chev">›</span>
       </button>
       <button class="menu-btn ghost" id="btn-title-trainer">
-        <span class="mb-icon">🥊</span><span class="mb-label">トレーナーバトル</span><span class="mb-chev">›</span>
+        <span class="mb-icon">🥊</span><span class="mb-label">ジムバトル（バッジ）</span><span class="mb-chev">›</span>
       </button>
       <button class="menu-btn ghost" id="btn-title-study">
         <span class="mb-icon">📖</span><span class="mb-label">べんきょうする</span><span class="mb-chev">›</span>
@@ -1899,7 +1899,7 @@ html,body{ margin:0; padding:0; width:100%; height:100%; overflow:hidden; font-f
   <!-- ============ TRAINER BATTLE: TEAM SELECT ============ -->
   <section id="screen-team-select" class="screen">
     <div class="dex-header">
-      <div class="panel-title" style="margin:0;">チームを 3ひき えらぼう！</div>
+      <div class="panel-title" style="margin:0;">ジムバトル！ チームを 3ひき えらぼう！</div>
       <div class="jewel-pill" id="team-select-count">0 / 3</div>
     </div>
     <div class="dex-grid" id="team-select-grid"></div>
@@ -5874,7 +5874,7 @@ async function renderBdEvolve(entry){
     box.insertBefore(btn, note);
   });
   if(getJewels() < EVOLVE_COST){
-    note.textContent = '💎 ジュエルが たりないよ！（あと '+(EVOLVE_COST-getJewels())+'）トレーナーバトルで かつと 💎'+TRAINER_WIN_REWARD+'！';
+    note.textContent = '💎 ジュエルが たりないよ！（あと '+(EVOLVE_COST-getJewels())+'）ジムバトルで かつと 💎'+TRAINER_WIN_REWARD+'！';
     note.classList.add('err');
   }
 }
