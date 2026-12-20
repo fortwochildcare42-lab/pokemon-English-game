@@ -2690,6 +2690,20 @@ function badgeText(){
   return 'ジムバッジ '+badges.filter(k=>k!=='all').length+'/9　'+names;
 }
 
+const REVIEW_KEY='pokemonEnglishReviewV1';
+function loadReview(){ try{ const v=JSON.parse(localStorage.getItem(profileKey(REVIEW_KEY))||'[]'); return Array.isArray(v)?v:[]; }catch(e){ return []; } }
+function saveReview(list){ try{ localStorage.setItem(profileKey(REVIEW_KEY), JSON.stringify(list.slice(0,50))); }catch(e){} }
+function recordWrongQuiz(q){
+  if(!q || !q.question || !q.options) return;
+  const item={question:q.question, englishText:q.englishText||'', audioText:q.audioText||'', options:q.options.map(o=>({label:o.label,value:o.value})), correctValue:q.correctValue, hint:q.hint||''};
+  const list=loadReview().filter(x=>x.question!==item.question || String(x.correctValue)!==String(item.correctValue));
+  list.unshift(item); saveReview(list);
+}
+function clearReviewQuiz(q){
+  if(!q) return;
+  saveReview(loadReview().filter(x=>x.question!==q.question || String(x.correctValue)!==String(q.correctValue)));
+}
+
 function loadDex(){ try{ return JSON.parse(localStorage.getItem(profileKey(DEX_KEY))) || []; }catch(e){ return []; } }
 function saveDexEntry(p){
   const dex = loadDex();
@@ -3068,9 +3082,9 @@ function onAnswer(value, quiz, btnEl){
   state.busy = true;
   document.querySelectorAll('.opt-btn').forEach(b=>b.classList.add('disabled'));
   const isCorrect = String(value) === String(quiz.correctValue);
-  if(isCorrect){ btnEl.classList.add('correct'); handleCorrect(); }
+  if(isCorrect){ btnEl.classList.add('correct'); clearReviewQuiz(quiz); handleCorrect(); }
   else {
-    btnEl.classList.add('wrong');
+    btnEl.classList.add('wrong'); recordWrongQuiz(quiz);
     document.querySelectorAll('.opt-btn').forEach(b=>{ if(b.dataset.isCorrect==='1') b.classList.add('correct'); });
     handleWrong();
   }
@@ -4636,6 +4650,10 @@ $('btn-title-trainer').addEventListener('click', ()=>{ ensureAudio(); openTraine
   // 重複しない 10もんを つくって、ならびを シャッフル
   function buildSession(diff){
     const used = new Set(); const out = [];
+    loadReview().slice(0,3).forEach(r=>{
+      out.push({kind:'review', key:r.question, question:'ふくしゅう！ '+r.question, englishText:r.englishText, audioText:r.audioText, options:r.options, correctValue:r.correctValue, hint:r.hint});
+      used.add('review|'+r.question);
+    });
     (PLAN[diff] || PLAN.easy).forEach(([gen, n])=>{
       for(let k=0;k<n;k++){
         let q = null;
@@ -4643,7 +4661,7 @@ $('btn-title-trainer').addEventListener('click', ()=>{ ensureAudio(); openTraine
         used.add(q.kind+'|'+q.key); out.push(q);
       }
     });
-    return mix(out);
+    return mix(out).slice(0, STUDY_COUNT);
   }
 
   /* ---------- 進行 ---------- */
@@ -4706,7 +4724,7 @@ $('btn-title-trainer').addEventListener('click', ()=>{ ensureAudio(); openTraine
       S.locked = true;
       btn.classList.add('correct');
       document.querySelectorAll('#study-options .study-opt').forEach(b=>{ if(b!==btn) b.classList.add('disabled'); });
-      if(!S.wrongThisQ) S.firstTry++;
+      if(!S.wrongThisQ) S.firstTry++; clearReviewQuiz(q);
       S.solved++;
       updateStudyProgress();
       sfxCorrect();
@@ -4715,7 +4733,7 @@ $('btn-title-trainer').addEventListener('click', ()=>{ ensureAudio(); openTraine
       const tok = S.token;
       setTimeout(()=>{ if(tok===S.token) studyNext(); }, q.sayOnCorrect ? 2000 : 1300);
     } else {
-      S.wrongThisQ = true;
+      S.wrongThisQ = true; recordWrongQuiz(q);
       btn.classList.add('wrong','disabled');
       sfxWrong();
       $('study-hint').textContent = 'おしい！ もういちど えらんでね 💪';
